@@ -1,18 +1,17 @@
-//! By convention, root.zig is the root source file when making a package.
 const std = @import("std");
 const Io = std.Io;
 
-/// This is a documentation comment to explain the `printAnotherMessage` function below.
-///
-/// Accepting an `Io.Writer` instance is a handy way to write reusable code.
-pub fn printAnotherMessage(writer: *Io.Writer) Io.Writer.Error!void {
-    try writer.print("Run `zig build test` to run the tests.\n", .{});
+const text_fixture_1 = @embedFile("fixtures/text_fixture_1.txt");
+
+pub fn lines(text: []const u8) std.mem.SplitIterator(u8, .scalar) {
+    const trimmed = std.mem.trimEnd(u8, text, "\n");
+    return std.mem.splitScalar(u8, trimmed, '\n');
 }
 
-pub fn add(a: i32, b: i32) i32 {
-    return a + b;
-}
+test "can split input into simple lines" {
+    var iter = lines(text_fixture_1);
 
-test "basic add functionality" {
-    try std.testing.expect(add(3, 7) == 10);
+    try std.testing.expectEqualStrings("L3", iter.next().?);
+    try std.testing.expectEqualStrings("R19", iter.next().?);
+    try std.testing.expectEqualStrings("R14", iter.next().?);
 }
