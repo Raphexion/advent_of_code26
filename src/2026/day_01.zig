@@ -3,52 +3,141 @@ const Io = std.Io;
 
 const aoc = @import("aoc");
 
-pub fn main(init: std.process.Init) !void {
-    std.debug.print("All your {s} are belong to us.\n", .{"codebase"});
-    const arena: std.mem.Allocator = init.arena.allocator();
+const input = @embedFile("day_01/input.txt");
 
-    // Accessing command line arguments:
-    const args = try init.minimal.args.toSlice(arena);
-    for (args) |arg| {
-        std.log.info("arg: {s}", .{arg});
+// The number of items that we multiply together (most common or least common)
+const number_of_items: usize = 3;
+
+// Add sorter abstraction to make both part 1 and 2 similar
+const Desc = struct {
+    values: []const u32,
+
+    pub fn lessThan(self: @This(), a: usize, b: usize) bool {
+        return self.values[a] > self.values[b];
+    }
+};
+
+const Asc = struct {
+    values: []const u32,
+
+    pub fn lessThan(self: @This(), a: usize, b: usize) bool {
+        return self.values[a] < self.values[b];
+    }
+};
+
+// Main function that prints the results
+pub fn main(init: std.process.Init) !void {
+    const allocator = init.gpa;
+    const amount = try solve(Desc, allocator, input);
+    std.debug.print("Solve 1: {d}\n", .{amount});
+
+    const amount2 = try solve(Asc, allocator, input);
+    std.debug.print("Solve 2: {d}\n", .{amount2});
+}
+
+/// Solve for a specific input text and a sorter
+fn solve(comptime Sorter: type, allocator: std.mem.Allocator, text: []const u8) !u32 {
+    var list: std.ArrayList(u32) = .empty;
+    defer list.deinit(allocator);
+
+    try fill_common(Sorter, allocator, &list, text, number_of_items);
+
+    var tot: u32 = 1;
+    for (list.items) |amount| {
+        tot *= amount;
+    }
+
+    return tot;
+}
+
+/// Turn the input list (line-by-line) into a list of only `count` items
+fn fill_common(comptime Sorter: type, allocator: std.mem.Allocator, output: *std.ArrayList(u32), text: []const u8, count: usize) !void {
+    std.debug.assert(output.items.len == 0);
+
+    var items: std.AutoArrayHashMapUnmanaged(u32, u32) = .empty;
+    defer items.deinit(allocator);
+
+    var lines = aoc.lines(text);
+    while (lines.next()) |line| {
+        const id = try std.fmt.parseInt(u32, line, 10);
+
+        const item = try items.getOrPut(allocator, id);
+        if (item.found_existing) {
+            item.value_ptr.* += 1;
+        } else {
+            item.value_ptr.* = 1;
+        }
+    }
+
+    items.sort(Sorter{ .values = items.values() });
+    items.shrinkRetainingCapacity(count);
+
+    for (items.keys()) |item| {
+        try output.append(allocator, item);
     }
 }
 
-test "simple test" {
-    const gpa = std.testing.allocator;
-    var list: std.ArrayList(i32) = .empty;
-    defer list.deinit(gpa); // Try commenting this out and see if zig detects the memory leak!
-    try list.append(gpa, 42);
-    try std.testing.expectEqual(@as(i32, 42), list.pop());
+const example_1 =
+    \\57
+    \\57
+    \\55
+    \\57
+    \\76
+    \\78
+    \\57
+    \\45
+    \\43
+    \\78
+    \\43
+    \\76
+    \\43
+    \\78
+    \\57
+    \\45
+    \\57
+    \\76
+    \\43
+    \\43
+    \\76
+;
+
+const test_1 =
+    \\1
+    \\3
+    \\3
+    \\3
+    \\4
+    \\4
+    \\4
+    \\4
+    \\2
+    \\2
+;
+
+test "it solves part one with the test input 1" {
+    const allocator = std.testing.allocator;
+    const x = try solve(Desc, allocator, test_1);
+    try std.testing.expectEqual(24, x);
 }
 
-test "fuzz example" {
-    try std.testing.fuzz({}, testOne, .{});
+test "it solves part two with the test input 1" {
+    const allocator = std.testing.allocator;
+    const x = try solve(Asc, allocator, test_1);
+    try std.testing.expectEqual(6, x);
 }
 
-fn testOne(context: void, smith: *std.testing.Smith) !void {
-    _ = context;
-    // Try command `zig build test --fuzz -Doptimize=ReleaseFast` to see if it manages to fail this test case!
+test "it solves part one with the example" {
+    const allocator = std.testing.allocator;
+    const x = try solve(Desc, allocator, example_1);
+    try std.testing.expectEqual(186276, x);
+}
 
-    const gpa = std.testing.allocator;
-    var list: std.ArrayList(u8) = .empty;
-    defer list.deinit(gpa);
-    while (!smith.eos()) switch (smith.value(enum { add_data, dup_data })) {
-        .add_data => {
-            const slice = try list.addManyAsSlice(gpa, smith.value(u4));
-            smith.bytes(slice);
-        },
-        .dup_data => {
-            if (list.items.len == 0) continue;
-            if (list.items.len > std.math.maxInt(u32)) return error.SkipZigTest;
-            const len = smith.valueRangeAtMost(u32, 1, @min(32, list.items.len));
-            const off = smith.valueRangeAtMost(u32, 0, @intCast(list.items.len - len));
-            try list.appendSlice(gpa, list.items[off..][0..len]);
-            try std.testing.expectEqualSlices(
-                u8,
-                list.items[off..][0..len],
-                list.items[list.items.len - len ..],
-            );
-        },
-    };
+test "we can find the three most common amounts" {
+    const allocator = std.testing.allocator;
+    var common: std.ArrayList(u32) = .empty;
+    defer common.deinit(allocator);
+
+    try fill_common(Desc, allocator, &common, test_1, 3);
+    try std.testing.expectEqual(common.items.len, 3);
+    try std.testing.expectEqualSlices(u32, &.{ 4, 3, 2 }, common.items);
 }
