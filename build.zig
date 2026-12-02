@@ -5,7 +5,7 @@ const Year = struct { year: u16, days: u8 };
 // Bump `days` when you add src/YYYY/day_NN.zig.
 const years = [_]Year{
     .{ .year = 2025, .days = 1 },
-    .{ .year = 2026, .days = 1 },
+    .{ .year = 2026, .days = 2 },
 };
 
 // This file does not build anything by itself. It describes a graph of steps.
