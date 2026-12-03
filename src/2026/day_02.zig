@@ -5,7 +5,7 @@ const input = @embedFile("day_02/input.txt");
 const trimmed = std.mem.trimEnd(u8, input, "\n");
 
 const costs = [6][6]u32{
-    // From Rea
+    // From Red
     .{ 6, 1, 2, 3, 4, 5 },
     // From Orange
     .{ 5, 6, 1, 2, 3, 4 },

@@ -5,7 +5,7 @@ const Year = struct { year: u16, days: u8 };
 // Bump `days` when you add src/YYYY/day_NN.zig.
 const years = [_]Year{
     .{ .year = 2025, .days = 1 },
-    .{ .year = 2026, .days = 2 },
+    .{ .year = 2026, .days = 3 },
 };
 
 // This file does not build anything by itself. It describes a graph of steps.
@@ -17,6 +17,7 @@ const years = [_]Year{
 //   zig build YYYY_NN          compile and run one day
 //   zig build test_YYYY_NN     test one day
 //   zig build test_YYYY        test one year
+//   zig build test_aoc         test the shared module (src/root.zig)
 //   zig build test             test everything (src/root.zig + every day)
 //
 // Inputs and examples live next to the day, in src/YYYY/day_NN/, and are
@@ -36,9 +37,12 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    // Compile the test blocks in src/root.zig, then run them as part of `test`.
+    // Compile the test blocks in src/root.zig, then run them from
+    // `test_aoc` (just the shared module) and `test` (everything).
     const aoc_tests = b.addTest(.{ .root_module = aoc });
     const run_aoc_tests = b.addRunArtifact(aoc_tests);
+    const test_aoc = b.step("test_aoc", "Test the shared module (src/root.zig)");
+    test_aoc.dependOn(&run_aoc_tests.step);
     test_all.dependOn(&run_aoc_tests.step);
 
     for (years) |y| {
