@@ -12,6 +12,23 @@ pub fn lines(text: []const u8) std.mem.SplitIterator(u8, .scalar) {
     return std.mem.splitScalar(u8, trimmed, '\n');
 }
 
+pub fn alphabet(allocator: std.mem.Allocator, text: []const u8, skip: []const u8) ![]u8 {
+    var seen: std.StaticBitSet(256) = .empty;
+
+    for (text) |ch| seen.set(ch);
+    for (skip) |ch| seen.unset(ch);
+
+    var result = try allocator.alloc(u8, seen.count());
+
+    var it = seen.iterator(.{});
+    var ii: usize = 0;
+    while (it.next()) |ch| : (ii += 1) {
+        result[ii] = @intCast(ch);
+    }
+
+    return result;
+}
+
 pub const Grid = struct {
     data: []u8,
     rows: usize,
@@ -146,6 +163,12 @@ test "can split input into simple lines" {
     try std.testing.expectEqualStrings("R14", iter.next().?);
 }
 
+test "can find the alphabet of different inputs" {
+    try expectAlphabet("ABBBABB", "AB");
+    try expectAlphabet("ABBBABi", "ABi");
+    try expectAlphabet("", "");
+}
+
 test "it can create a Grid from input" {
     const allocator = std.testing.allocator;
 
@@ -207,6 +230,13 @@ test "it can rotate 7x7 ROIs" {
     try std.testing.expectEqual(.{ '2', '6', '8', '4' }, roi.rotation(3));
     try std.testing.expectEqual(.{ '.', '.', '.', '.' }, roi.rotation(4));
     try std.testing.expectEqual(.{ '.', '.', '.', '.' }, roi.rotation(5));
+}
+
+fn expectAlphabet(text: []const u8, expected: []const u8) !void {
+    const allocator = std.testing.allocator;
+    const result = try alphabet(allocator, text, "");
+    defer allocator.free(result);
+    try std.testing.expectEqualStrings(expected, result);
 }
 
 fn expectROI(allocator: std.mem.Allocator, roi: ROI, text: []const u8) !void {
