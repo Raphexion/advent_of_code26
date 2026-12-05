@@ -57,7 +57,7 @@ fn fill_common(comptime Sorter: type, allocator: std.mem.Allocator, output: *std
     var items: std.AutoArrayHashMapUnmanaged(u32, u32) = .empty;
     defer items.deinit(allocator);
 
-    var lines = aoc.lines(text);
+    var lines = aoc.linesIterator(text);
     while (lines.next()) |line| {
         const id = try std.fmt.parseInt(u32, line, 10);
 

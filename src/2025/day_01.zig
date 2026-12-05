@@ -102,7 +102,7 @@ fn part1(text: []const u8, writer: *std.Io.Writer) !u32 {
     var lock: Lock = .{};
     try lock.print_start(writer);
 
-    var lines = aoc.lines(text);
+    var lines = aoc.linesIterator(text);
     var index: u32 = 0;
     while (lines.next()) |line| : (index += 1) {
         const value = try std.fmt.parseInt(u32, line[1..], 10);

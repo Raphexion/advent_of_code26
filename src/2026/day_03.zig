@@ -13,93 +13,88 @@ pub fn part2(ctx: aoc.Context) !u32 {
 }
 
 fn solve(allocator: std.mem.Allocator, text: []const u8, count_rotation: bool) !u32 {
-    const grid = try aoc.Grid.init(allocator, text);
-    defer grid.deinit(allocator);
+    const grid = try aoc.toMatrix(allocator, text);
+    defer allocator.free(grid);
 
-    const base = grid.data;
-    const rows = grid.rows;
-    const cols = grid.cols;
+    const rows = grid.len;
+    const cols = grid[0].len;
     const full_size = cols;
 
     var result: u32 = 0;
-    for (0..cols) |col| {
-        for (0..rows) |row| {
+    for (0..rows) |row| {
+        for (0..cols) |col| {
             // Our anchor is always the top-left point
             // If our anchor is not a tree, we just continue
-            if (base[col + row * cols] != tree) continue;
+            if (grid[row][col] != tree) continue;
 
             // We measure extra as the #123, how many extra steps we grow
+            // We always see the anchor as the top-left point $, therefore we look right and down
             const max_extra = @min(full_size - col, full_size - row);
             for (1..max_extra) |extra| {
-                const p1 = blk: {
-                    const a = col + extra;
-                    const b = row;
-                    break :blk base[a + b * cols];
-                };
-
-                const p2 = blk: {
-                    const a = col + extra;
-                    const b = row + extra;
-                    break :blk base[a + b * cols];
-                };
-
-                const p3 = blk: {
-                    const a = col;
-                    const b = row + extra;
-                    break :blk base[a + b * cols];
-                };
+                const p1 = grid[row][col + extra];
+                const p2 = grid[row + extra][col + extra];
+                const p3 = grid[row + extra][col];
 
                 const corners: [3]u8 = .{ p1, p2, p3 };
                 if (std.meta.eql(trees, corners)) {
                     result += 1;
                 }
+            }
 
-                if (!count_rotation) continue;
+            if (!count_rotation) continue;
 
-                // The last one we rotate is size 3, because that is a
-                // And size = extra + 1
-                // .#.
-                // #.#
-                // .#.
-                if (extra < 2) continue;
+            // How much room do we have below the anchor $
+            const room_down = rows - row - 1;
 
-                for (1..full_size) |angle| {
-                    // Warning, the anchor is the top point. Which means that we are reaching out
-                    // left of the anchor. So we must not go out of memory bounce
+            // How much room do we have left of the anchor $
+            const room_left = col;
+
+            // How much room do we have to the right of the anchor $
+            const room_right = rows - col - 1;
+
+            // A square can use room both to the left and right of the anchor $
+            // However, only the room below (never above anchor).
+            const rotation_room = @min(room_down, room_left + room_right);
+            if (rotation_room < 2) continue;
+
+            for (2..rotation_room + 1) |extra| {
+                // The column check is a little more tricky as it depends on the angle
+                // So for a 4x4 square we only have two "tops"
+                //      .$..
+                // and
+                //      ..$.
+                // If the $ is at 0,0 we cannot even have a rotation.
+                //   col - angle > 0
+                // Moreover, if we are close to the right border, we also know that
+                //   col + angle < cols
+
+                // The max angle we can ever rotate is bonded how close we are to the left border
+                // const min_angle = col;
+
+                // If the min_angle is below extra we don't need to start
+                // if (min_angle > extra) continue;
+
+                for (1..extra) |angle| {
+                    // The non-intuitive part is that the anchor $ is fixed.
+                    // What we are doing with angle is "going-backwards".
+                    // Sometimes the bottom coordinate is left of the anchor and sometimes on the right
+                    // This is basic equations:
+                    //   l + angle = col
                     if (angle > col) continue;
-                    const left: usize = col - angle;
+                    const left = col - angle;
 
-                    const right: usize = col + extra - angle;
+                    // The right border is always extra away
+                    const right = left + extra;
                     if (right >= cols) continue;
-                    if (angle > right) continue;
 
-                    // The size of the square must be extra
-                    std.debug.assert(right - left == extra);
-
-                    const bottom: usize = row + 2 * extra;
+                    // The bottom is just following the extra
+                    const bottom = row + extra;
                     if (bottom >= rows) continue;
 
-                    // We have detected a top point above. Now we must check the rotations.
-
-                    // The point to the right
-                    const r1 = blk: {
-                        const a = right;
-                        const b = row + angle;
-                        break :blk base[a + b * cols];
-                    };
-
-                    // The point on the bottom
-                    const r2 = blk: {
-                        const a = right - angle;
-                        const b = bottom;
-                        break :blk base[a + b * cols];
-                    };
-
-                    const r3 = blk: {
-                        const a = left;
-                        const b = bottom - angle;
-                        break :blk base[a + b * cols];
-                    };
+                    // We look at the missing points clockwise from the anchor $
+                    const r1 = grid[row + angle][right];
+                    const r2 = grid[bottom][right - angle];
+                    const r3 = grid[bottom - angle][left];
 
                     const found: [3]u8 = .{ r1, r2, r3 };
                     if (std.meta.eql(trees, found)) {
@@ -158,8 +153,8 @@ test "it can solve most complex example" {
 test "it can solve complex rotations" {
     const allocator = std.testing.allocator;
 
-    try std.testing.expectEqual(6, solve(allocator, sqs_2_5, true));
     try std.testing.expectEqual(6, solve(allocator, sqs_2_6, true));
+    try std.testing.expectEqual(6, solve(allocator, sqs_2_5, true));
     try std.testing.expectEqual(5, solve(allocator, sqs_2_7, true));
     try std.testing.expectEqual(196, solve(allocator, sqs_2_8, true));
 }

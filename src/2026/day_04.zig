@@ -14,7 +14,7 @@ pub fn main(init: std.process.Init) !void {
 }
 
 pub fn solve1(allocator: std.mem.Allocator, text: []const u8) !u32 {
-    var lines = aoc.lines(text);
+    var lines = aoc.linesIterator(text);
     var instructions: u32 = 0;
 
     while (lines.next()) |line| {
@@ -29,7 +29,7 @@ pub fn solve2(allocator: std.mem.Allocator, text: []const u8) !u32 {
     var block: std.ArrayList(u8) = .empty;
     defer block.deinit(allocator);
 
-    var lines = aoc.lines(text);
+    var lines = aoc.linesIterator(text);
     while (lines.next()) |line| {
         try block.appendSlice(allocator, line);
     }
